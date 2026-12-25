@@ -128,7 +128,7 @@
     // still governs reloads, but does not extend the last shot's timestamp.
     const scenarioBurstWindow=Boolean(laser && groups.length && !magazines.length);
     let gunWindow=null;
-    if(magazines.length)gunWindow=Math.max(...magazines.map(g=>(g.clip-1)/g.rate));
+    if(magazines.length)gunWindow=Math.max(...magazines.map(g=>g.w.timing==='rotor_burst'?g.burstTime:(g.clip-1)/g.rate));
     else if(scenarioBurstWindow)gunWindow=scenario.fire;
     let burstTime=gunWindow===null?null:gunWindow+(laser?.preheat??0);
     if(loneLaser)burstTime=laser.duration;
@@ -153,7 +153,7 @@
       if(scenario.armorAP===scenario.armorHE)da=laser.da;
       else if(baseline>0)da=laser.reduction*raw/baseline;
     }
-    return {...body,raw,baseline,extra:laser?sum('extra'):0,withLaser:physical,
+    return {...body,wait:laser?.wait??0,raw,baseline,extra:laser?sum('extra'):0,withLaser:physical,
       windowDamage,windowTime,windowDps:windowTime>0?windowDamage/windowTime:null,
       average:combined('average',laser?.thermalDps??0),burst:burstRate(burstDamage),
       burstTime,burstDamage,scenarioBurstWindow,reload:loneLaser?laser.cooling:maxMagazine('reload'),

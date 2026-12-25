@@ -46,9 +46,12 @@
     const weapons=selectRows(data.Weapons,3).map(({cells:r,row})=>{
       const c=wc.get(r[0]); if (!c) fail('Нет механики для '+r[0]);
       const mode=c[3],timing=c[6];
-      if(!['continuous','magazine','laser_cooling'].includes(mode) || !['standard','single_cycle','laser_tick'].includes(timing) || (mode==='laser_cooling')!==(timing==='laser_tick')) fail('Неизвестная механика '+r[0]);
-      if(timing!=='laser_tick') for(const i of [6,7,9]) required(r[i],'Weapons, строка '+row);
-      else for(const i of [13,14]) required(r[i],'Weapons, строка '+row);
+      const reserveWeapon=timing==='laser_tick'||timing==='rotor_burst';
+      const validTiming={continuous:['standard'],magazine:['standard','single_cycle'],laser_cooling:['laser_tick'],rotor_cooling:['rotor_burst']};
+      if(!validTiming[mode]?.includes(timing))fail('Неизвестная механика '+r[0]);
+      const stats=timing==='laser_tick'?[13,14]:timing==='rotor_burst'?[6,7,14,16]:[6,7,9];
+      for(const i of stats)required(r[i],'Weapons, строка '+row);
+      if(reserveWeapon && !(bounded(r[17],'Порог запуска '+r[0],0,1)>0))fail('Нулевой порог запуска');
       const flag=c[5];
       if(![true,false].includes(flag))fail('Проверьте show_burst_dps строки '+r[0]);
       const slots=bounded(r[5],'Слоты '+r[0],0,32); if(!Number.isInteger(slots)) fail('Дробное число слотов');
@@ -152,6 +155,26 @@
       const stat=(base,delta)=>required(r[base],id)+sum(list,delta);
       const hp=stat(10,4),reload=stat(8,2);
       if(w.timing==='laser_tick')return {w,hp,reload,power:stat(13,12),duration:stat(14,13)};
+      if(w.timing==='rotor_burst'){
+        const count=id=>list.filter(m=>m.id===id).length;
+        const thermal=count('ThermalComponents'),automatic=count('RateOfFire');
+        const calibration=data.Fire_Reserve.slice(1).filter(row=>row[1]===0);
+        const point=(automation,heat)=>calibration.find(row=>row[0]===automation && row[2]===heat)?.[3];
+        const exact=point(automatic,thermal),rpm=stat(7,5),rate=rpm/60;
+        const base=required(r[14],id);
+        let duration=exact;
+        if(duration==null){
+          const one=point(0,1),two=point(0,2);
+          if(one==null||two==null)fail('Fire_Reserve: проверьте замеры Ротора');
+          duration=rounded((thermal?one+(thermal-1)*(two-one):base)*r[7]/rpm,2);
+        }
+        duration=rounded(duration+sum(list,13),2);
+        if(duration<=0||reload<=0||rate<=0)fail('Проверьте длительность и охлаждение Ротора');
+        const clip=Math.ceil(rounded(duration*rate,9));
+        const salvo=stat(6,3)*w.rounds*rangeFactor(w,distance)*(1-armor),burstDamage=clip*salvo;
+        return {w,hp,range:w.range,reload,clip,rate,salvo,burstTime:duration,burstDamage,
+          estimatedDuration:exact==null,average:burstDamage/(duration+reload),burst:salvo*rate,nominalBurst:salvo*rate};
+      }
       const ammo=stat(9,1),rpm=stat(7,5),salvo=stat(6,3)*w.rounds*rangeFactor(w,distance)*(1-armor);
       const clip=w.timing==='single_cycle'?1:ammo/w.rounds,rate=w.timing==='single_cycle'?1:rpm/60;
       if(reload<=0||rpm<=0||!Number.isInteger(clip)||clip<1||salvo<0)fail('Некорректный цикл выстрелов '+id);
@@ -165,9 +188,32 @@
       const average=w.mode==='continuous'?salvo*Math.min(rate,supply):burstDamage/(burstTime+reload);
       return {w,hp,range:w.range,reload,clip,rate,salvo,supply,burstTime,burstDamage,average,nominalBurst:salvo*rpm/60,burst:w.showBurst?salvo*rate:null};
     }
+    function reserveState(duration,cooling,fraction,cover,priorBurst){
+      const spent=priorBurst==null?duration:Math.min(duration,bounded(priorBurst,'Очередь до укрытия',0));
+      const wait=spent>=duration?Math.max(0,cooling*fraction-cover):0;
+      const first=Math.min(duration,duration-spent+(cover+wait)*duration/cooling);
+      return {wait,first,off:cooling*fraction,on:duration*fraction};
+    }
+    function rotorShots(v,elapsed,cover,priorBurst){
+      const {wait,first,off,on}=reserveState(v.burstTime,v.reload,v.w.cells[17],cover,priorBurst);
+      const time=rounded(elapsed-wait),period=off+on;
+      const count=seconds=>Math.ceil(rounded(seconds*v.rate,9));
+      const firstCount=count(first),repeatCount=count(on);
+      const rest=Math.max(0,time-first),whole=Math.floor(rounded(rest/period));
+      const tail=rounded(rest-whole*period-off);
+      const shots=elapsed<=0||time<0?0:Math.min(firstCount,1+Math.floor(rounded(time*v.rate,9)))
+        +whole*repeatCount+(tail<0?0:Math.min(repeatCount,1+Math.floor(rounded(tail*v.rate,9))));
+      function shotTime(j){
+        if(j<firstCount)return wait+j/v.rate;
+        const repeat=j-firstCount;
+        return wait+first+off+Math.floor(repeat/repeatCount)*period+(repeat%repeatCount)/v.rate;
+      }
+      return {shots,shotTime};
+    }
     // Count complete volleys on a closed interval beginning with a full magazine.
     function loadedShots(v,elapsed){
       if(elapsed<0)return 0;
+      if(v.w.timing==='rotor_burst')return rotorShots(v,elapsed,0,0).shots;
       if(v.w.mode==='continuous'){
         const byRate=1+Math.floor(rounded(elapsed*v.rate));
         const bySupply=Math.floor(rounded(v.clip+elapsed*v.supply));
@@ -208,7 +254,8 @@
           salvo:heat.effectivePower,rate:1/tickSeconds};
       }
       let shots;
-      if(v.w.mode==='continuous'){
+      if(v.w.timing==='rotor_burst')shots=rotorShots(v,fire,cover,scenario.priorBurst).shots;
+      else if(v.w.mode==='continuous'){
         const initial=Math.min(v.supply*cover,v.clip);
         const first=Math.max(0,(1-initial)/v.supply);
         shots=Math.max(0,Math.min(Math.floor(rounded(initial+fire*v.supply)),1+Math.floor(rounded((fire-first)*v.rate))));
@@ -241,19 +288,18 @@
         jump:b.movement==='JUMP'?r[15]+sum(moving,7):null,jumpCooldown:b.movement==='JUMP'?r[21]-sum(legs,13):null,
         flight:b.movement==='FLIGHT'?r[16]+sum(moving,8):null,flightAccel:b.movement==='FLIGHT'?r[17]+sum(moving,9):null,radar:r[19]+sum(coreMods,11)/100,signature:r[20]+sum(coreMods,12)*100,movement:b.movement};
     }
-    // Elapsed time is measured from the first beam. A partly cooled laser
-    // starts with a shorter beam, then cools completely between full cycles.
-    function beamSeconds(elapsed,first,duration,cooling){
-      const rest=Math.max(0,elapsed-first-cooling),period=duration+cooling;
-      return Math.min(elapsed,first)+Math.floor(rest/period)*duration+Math.min(duration,rest%period);
+    function beamSeconds(elapsed,first,on,off){
+      const remaining=Math.max(0,elapsed-first),period=on+off;
+      const cycles=Math.floor(rounded(remaining/period));
+      return Math.min(elapsed,first)+cycles*on+Math.max(0,Math.min(on,remaining-cycles*period-off));
     }
     // Ticks are aligned with the first beam. A partial last second still
     // deposits its actual input; subsequent ticks cool the target to zero.
-    function thermalTrace(power,end,first,duration,cooling,preheat=0) {
+    function thermalTrace(power,end,first,on,off,preheat=0) {
       const ticks=[0];
       let residual=0,previousBeam=0,damage=0,weighted=0,peak=0;
       for(let t=1;t<=Math.ceil(end)||residual>0;t++){
-        const beam=beamSeconds(Math.min(t,end),first,duration,cooling);
+        const beam=beamSeconds(Math.min(t,end),first,on,off);
         const heat=Math.min(heatCap,residual+Math.max(0,beam-previousBeam)*power);
         previousBeam=beam;
         ticks.push(heat);
@@ -271,19 +317,19 @@
       const armor=bounded(p.armor??0,'Защита',0,1),distance=bounded(p.distance??0,'Дистанция',0);
       const laser=weaponStats('DRAGON',p.laserMods||[]),duration=laser.duration,cooling=laser.reload,power=laser.power;
       if(duration<=0||cooling<=0||laser.w.range<=0||power<0)fail('Проверьте параметры луча');
-      const wait=Math.max(0,cooling/2-cover),startBeam=duration*Math.min(1,Math.max(0.5,cover/cooling));
+      const {wait,first:startBeam,on,off}=reserveState(duration,cooling,laser.w.cells[17],cover,p.priorBurst);
       const end=sortie?Math.max(0,fire-wait):preheat+fire;
       if(end>660)fail('В Laser_Engine предусмотрено 660 секунд на преднагрев и стрельбу');
       const effectivePower=power*rangeFactor(laser.w,distance);
-      const run=thermalTrace(effectivePower,end,startBeam,duration,cooling,preheat);
+      const run=thermalTrace(effectivePower,end,startBeam,on,off,preheat);
       const fullBeamDamage=thermalTrace(effectivePower,duration,duration,duration,cooling).damage;
       const reduction=fire?run.weighted/fire/1000:0,da=armor===1?null:reduction/(1-armor);
       const thermalDps=fullBeamDamage/(duration+cooling);
       return {power,effectivePower,duration,cooling,hp:laser.hp,peak:run.peak,reduction,da,thermalDamage:run.damage,
-        thermalDps,fullBeamDamage,ticks:run.ticks,wait,startBeam,cover,preheat,fire,armor,distance};
+        thermalDps,fullBeamDamage,ticks:run.ticks,wait,startBeam,on,off,priorBurst:p.priorBurst,cover,preheat,fire,armor,distance};
     }
     function burstHeatDamage(heat,elapsed) {
-      return thermalTrace(heat.effectivePower,elapsed,heat.startBeam,heat.duration,heat.cooling).damage;
+      return thermalTrace(heat.effectivePower,elapsed,heat.startBeam,heat.on,heat.off).damage;
     }
     function heatedWeapon(id,picks,heat,targetArmor=heat.armor) {
       const {cover,wait,preheat,fire,ticks}=heat;
@@ -293,7 +339,8 @@
       const chargeTime=cover+wait+preheat,continuous=v.w.mode==='continuous';
       const initial=Math.min(v.clip,v.supply*chargeTime),first=continuous?Math.max(0,(1-initial)/v.supply):Math.max(0,v.reload-chargeTime);
       let shots=0,heatAtHits=0;
-      const tactical=!continuous&&!spreadsheet?secondMagazine(v,fire,chargeTime):null;
+      const tactical=v.w.timing==='rotor_burst'?rotorShots(v,fire,chargeTime,heat.priorBurst):
+        !continuous&&!spreadsheet?secondMagazine(v,fire,chargeTime):null;
       if(tactical||(fire>0&&fire>=first)){
         const dt=fire-first,cycle=v.burstTime+v.reload;
         if(tactical)shots=tactical.shots;

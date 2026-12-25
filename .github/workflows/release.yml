@@ -59,9 +59,9 @@ jobs:
           cp unpacked/index.html BOT-Renderer.html
           sha256sum "BOT-Renderer-${version}.html" > SHA256SUMS
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "B.O.T. Renderer ${version}" --notes "Данные из публичного Calculator 2.4.2. HTML для офлайн-запуска и снимок книги приложены к выпуску."
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "B.O.T. Renderer ${version}" --notes "Данные Calculator 2.5.0. Автономный HTML включает справочники и миниатюры."
           fi
-          gh release upload "$GITHUB_REF_NAME" "BOT-Renderer-${version}.html" BOT-Renderer.html calculator/snapshots/*.xlsx SHA256SUMS --clobber
+          gh release upload "$GITHUB_REF_NAME" "BOT-Renderer-${version}.html" BOT-Renderer.html SHA256SUMS --clobber
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
   deploy:
     needs: [build, release]

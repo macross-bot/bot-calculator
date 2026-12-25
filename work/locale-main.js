@@ -3,6 +3,10 @@
 (() => {
   'use strict';
   const strings = {
+    "Ротор сохраняет около 10% урона на 400 м. Между точками используется линейная оценка.": "Rotor retains about 10% damage at 400 m. Intermediate distances use linear interpolation.",
+    "Длительность этой комбинации модулей оценена.": "Burst duration for this module combination is estimated.",
+    "Очередь до укрытия, с": "Burst before cover, s",
+    "Очередь до укрытия, с (пусто — перегрев)": "Burst before cover, s (blank = overheated)",
     "Справка": "Help",
     "Посмотреть пример": "View example",
     "На диаграмме для обычного оружия показана паспортная дальность, для Dragon — дальность выбранной доли мощности.": "The chart shows the rated range of conventional weapons and the distance at which Dragon reaches the selected fraction of its power.",
@@ -13,7 +17,7 @@
     "DA показывает относительную прибавку к физическому урону от нагрева. При разной защите от БОПС и БКС учитывается вклад попаданий каждого типа до защиты.": "DA shows the relative increase in physical damage due to heating. When AP and HE resistance differ, each hit type is weighted by its damage before resistance.",
     "У Dragon урон за выстрел показывает мощность на выбранной дистанции, а скорострельность — один тепловой тик в секунду.": "For Dragon, damage per shot shows laser power at the selected distance. The firing rate is one heat tick per second.",
     "Ожидание готовности луча входит во время стрельбы.": "Time spent waiting for the beam to be ready counts toward firing time.",
-    "Раскладка контрольных листов не соответствует Calculator 2.4.2 laser_fix. Проверьте источник данных.": "The verification sheets do not match Calculator 2.4.2 laser_fix. Check the data source.",
+    "Раскладка контрольных листов не соответствует Calculator 2.5.0. Проверьте источник данных.": "The verification sheets do not match Calculator 2.5.0. Check the data source.",
     "Защита БКС, %": "HE resistance, %",
     "Защита БОПС, %": "AP resistance, %",
     "Принудительная перезарядка. При уходе в укрытие игрок перезаряжает непустой магазин. Если перезарядка уже идёт, таймер продолжается. Показан второй выход после такой же атаки из полного магазина.":"Forced reload. Entering cover reloads a partially used magazine. A reload already in progress continues. Results are for the second exposure after an equally long attack with a full magazine.",

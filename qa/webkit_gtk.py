@@ -113,7 +113,7 @@ class LocalBrowser:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version', choices=('1.3.0','1.3.1','1.3.2','1.3.3','1.3.4','1.3.5','1.3.6','1.3.7','1.3.8','1.4.0','1.4.1','1.5.0','1.6.0','1.6.1'), default=VERSION)
+    parser.add_argument('--version', choices=('1.3.0','1.3.1','1.3.2','1.3.3','1.3.4','1.3.5','1.3.6','1.3.7','1.3.8','1.4.0','1.4.1','1.5.0','1.6.0','1.6.1','1.7.0'), default=VERSION)
     parser.add_argument('--releases', type=Path, default=ROOT / 'build')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
@@ -143,7 +143,7 @@ def main():
                 browser.until(lambda: int(browser.js('window.innerWidth')) == width)
             if args.version != '1.3.0':
                 browser.js(transport)
-            results.extend(browser.cases(current if args.version in ('1.6.0','1.6.1') else additions if phase.startswith('v13-') else tests, args.version, phase))
+            results.extend(browser.cases(current if args.version in ('1.6.0','1.6.1','1.7.0') else additions if phase.startswith('v13-') else tests, args.version, phase))
         engine = 'WebKitGTK ' + browser.version()
         browser.destroy(browser.window)
     for result in results:

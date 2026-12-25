@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as temp:
             if k in ('Range_Models','database_dropoff'):
                 writer.writerow(['Workbook title'])
             for row in obj.get('rows',obj.get('values')):
-                writer.writerow([str(v).replace('.',',') if isinstance(v,float) else v for v in row])
+                writer.writerow((['']*18 if k=='Fire_Reserve' else [])+[str(v).replace('.',',') if isinstance(v,float) else v for v in row])
     out=folder/'fresh.json'
     subprocess.run([sys.executable,str(ROOT/'tools/export.py'),'--csv',str(folder),'--output',str(out)],check=True)
     restored=json.loads(out.read_text())['sheets']['database_dropoff']['rows']

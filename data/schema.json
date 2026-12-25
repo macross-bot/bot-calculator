@@ -38,7 +38,9 @@
       "ongoing reload",
       "laser_power",
       "max_duration_s",
-      "damage_type"
+      "damage_type",
+      "projectile_speed_m_s",
+      "restart_fraction"
     ],
     "WeaponsUpgrades": [
       "Upgrade Name",
@@ -133,6 +135,12 @@
     ],
     "database_dropoff": [
       "Weapon"
+    ],
+    "Fire_Reserve": [
+      "Automation",
+      "Cooling",
+      "Thermal",
+      "duration_s"
     ]
   },
   "gids": {
@@ -149,25 +157,27 @@
     "Laser_Engine": 2002202031,
     "Shield_Catalog": 2002302001,
     "Range_Models": 2002402401,
-    "database_dropoff": 1628596659
+    "database_dropoff": 1628596659,
+    "Fire_Reserve": 25001001
   },
   "ranges": {
     "Equipment_Catalog": "A:G",
     "BOT_Catalog": "A:D",
     "Module_Catalog": "A:D",
-    "Weapons": "A:P",
+    "Weapons": "A:R",
     "WeaponsUpgrades": "A:N",
     "BOT": "A:Z",
     "BOT_Upgrades": "A:W",
     "Shield_Catalog": "A:M",
     "Range_Models": "A2:E",
-    "database_dropoff": "2:461"
+    "database_dropoff": "2:461",
+    "Fire_Reserve": "S1:V8"
   },
   "references": {
-    "Calculator Weapons": "A1:W",
-    "Calculator Dragon": "A1:W20",
+    "Calculator Weapons": "A1:X84",
+    "Calculator Dragon": "A1:W24",
     "Calculator BOT": "A1:O21",
     "Laser_Engine": "A1:K1400"
   },
-  "dataVersion": "2.4.2_laser_fix"
+  "dataVersion": "2.5.0"
 }

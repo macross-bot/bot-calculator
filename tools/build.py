@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSIONS=['1.6.1']
+VERSIONS=['1.7.0']
 
 def script_json(x):
     return json.dumps(x,ensure_ascii=False,separators=(',',':'),allow_nan=False).replace('<','\\u003c')

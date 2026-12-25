@@ -10,11 +10,13 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.6.1"
+VERSION = "1.7.0"
 PHASES = ("navigation", "weapon", "hull", "components", "garage", "newLaser", "inlineEdit", "reload", "freshDevice", "migration", "migrationBoot", "gamedata", "swapWeapon", "swapBody", "swapFull", "v13-opt", "v13-body", "v13-radar", "v13-shield", "v13-garage", "mobile360", "mobile390")
 
 
 def release_phases(version):
+    if version=="1.7.0":
+        return ("weapon160", "full160", "restore160", "rotor170")
     if version in ("1.6.0","1.6.1"):
         return ("weapon160", "full160", "restore160")
     if version in ("1.4.1","1.5.0"):
@@ -32,7 +34,7 @@ def release_phases(version):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", choices=("1.3.0", "1.3.1", "1.3.2", "1.3.3", "1.3.4", "1.3.5", "1.3.6", "1.3.7", "1.3.8","1.4.0","1.4.1","1.5.0","1.6.0","1.6.1"), default=VERSION)
+    parser.add_argument("--version", choices=("1.3.0", "1.3.1", "1.3.2", "1.3.3", "1.3.4", "1.3.5", "1.3.6", "1.3.7", "1.3.8","1.4.0","1.4.1","1.5.0","1.6.0","1.6.1","1.7.0"), default=VERSION)
     parser.add_argument("--chromium", default=None, help="Installed Chrome/Chromium executable")
     parser.add_argument("--releases", type=Path, default=ROOT / "build")
     parser.add_argument("--report", type=Path, help="Optional JSON result file")
@@ -63,7 +65,7 @@ def main():
                 page.set_viewport_size({"width": width, "height": 820})
             if args.version != "1.3.0":
                 page.evaluate(transport)
-            results.extend(page.evaluate(current if args.version in ("1.6.0","1.6.1") else additions if phase.startswith("v13-") else tests, {"version": args.version, "phase": phase}))
+            results.extend(page.evaluate(current if args.version in ("1.6.0","1.6.1","1.7.0") else additions if phase.startswith("v13-") else tests, {"version": args.version, "phase": phase}))
         results.append({"case": "No uncaught exceptions", "ok": not exceptions, "detail": exceptions})
         results.append({"case": "No external requests in offline scenarios", "ok": not network, "detail": network})
         browser.close()

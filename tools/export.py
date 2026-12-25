@@ -59,6 +59,9 @@ def read_csv(folder, name, columns):
         except csv.Error:
             dialect = csv.excel
         rows = list(csv.reader(src, dialect))
+    if name == 'Fire_Reserve':
+        rows = [r[18:22] for r in rows[:8]]
+        columns = 4
     out = []
     if name in ("Range_Models", "database_dropoff"):
         rows=rows[1:]

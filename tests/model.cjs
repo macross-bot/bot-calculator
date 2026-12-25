@@ -20,10 +20,11 @@ const localName=(entries,name)=>{if(!name)return null;
 const mods=(kind,id,names,scope)=>names.map(n=>localName(e.modules(kind,id,scope),n));
 group='Calculator Weapons';
 const wr=s.references[group].values;
-const scenario={cover:wr[0][3],fire:wr[0][5],distance:wr[0][10],armor:0};
+const scenario={cover:wr[0][3],fire:wr[0][5],distance:wr[0][10],priorBurst:wr[0][7]===""?null:wr[0][7]??null,armor:0};
 for(let i=2;i<wr.length;i++){
   const r=wr[i];if(!r[0])continue;
   const id=localName(e.weapons,r[0]),v=e.weapon(id,mods('weapon',id,r.slice(1,5)),scenario);
+  if(id==='ROTOR')eq(v.hp,r[23],group+'!X'+(i+1));
   ['average','burst','burstTime','burstDamage','windowDamage','reload','clip','shots','salvo','rate'].forEach((key,col)=>{
     // The sheet leaves the shot and cadence cells blank for beams.
     if(id==='DRAGON' && (key==='salvo'||key==='rate')) return;
@@ -32,7 +33,7 @@ for(let i=2;i<wr.length;i++){
 }
 group='Calculator Dragon';const dr=s.references[group].values;
 const laserMods=mods('weapon','DRAGON',dr[2].slice(1,5));
-const ds={cover:dr[0][1],fire:dr[0][3],preheat:dr[0][5],armor:dr[0][7],distance:dr[0][9],laserMods};
+const ds={cover:dr[0][1],fire:dr[0][3],preheat:dr[0][5],armor:dr[0][7],distance:dr[0][9],priorBurst:dr[0][11]===""?null:dr[0][11]??null,laserMods};
 for(let i=4;i<dr.length;i++){
  const r=dr[i]; if(!r[0])continue;
  const id=localName(e.weapons,r[0]),v=e.dragon({...ds,weapon:id,mods:mods('weapon',id,r.slice(1,5))});

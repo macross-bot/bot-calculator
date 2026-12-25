@@ -18,7 +18,7 @@
     if(!weaponHeader?.[22] || !dragonRows?.[1]?.[17] || !dragonRows?.[3]?.[22] ||
        dragonRows[1].slice(11,14).some(Boolean) ||
        heatHeader?.[5]!=='heat_damage' || heatHeader?.[10]!=='tick_length_s') {
-      throw new Error('Раскладка контрольных листов не соответствует Calculator 2.4.2 laser_fix. Проверьте источник данных.');
+      throw new Error('Раскладка контрольных листов не соответствует Calculator 2.5.0. Проверьте источник данных.');
     }
   }
   async function sync(token) {

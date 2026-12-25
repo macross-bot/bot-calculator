@@ -296,6 +296,10 @@
     "ANCILE": {
       "en": "Ancile",
       "ru": "Ancile"
+    },
+    "ROTOR": {
+      "en": "Rotor",
+      "ru": "Ротор"
     }
   },
   "presets": {

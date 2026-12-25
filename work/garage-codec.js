@@ -144,6 +144,7 @@
         row[7]=[...groups].map(([caption,places])=>places.join('+')+': '+caption+(places.length>1?' (×'+places.length+')':'')).join('\n');
         row[15]=meta.map(p=>p.map(escapeMeta).join('|')).join('\n');
       }
+      if(kind!=='bot'&&b.scenario.priorBurst!=null)row[13]=[row[13],'очередь '+b.scenario.priorBurst].filter(Boolean).join('; ');
       rows.push(row);
     }
     return rows;
@@ -156,6 +157,11 @@
   }
   function scenario(row,defaults,kind){
     const values={};
+    const prior=txt(row[13]).split(';').map(txt).find(part=>part.startsWith('очередь '));
+    if(prior){
+      values.priorBurst=Number(prior.slice('очередь '.length).replace(',','.'));
+      if(!Number.isFinite(values.priorBurst)||values.priorBurst<0)fail('Проверьте длительность очереди до укрытия.');
+    }
     for(const [i,key] of scenarioKeys.entries()){
       const raw=txt(row[8+i]), n=raw===''?defaults[key]:Number(raw.replace(',','.'));
       if(!Number.isFinite(n)||n<0)fail('Некорректное поле «'+headers[8+i]+'».');
@@ -199,7 +205,7 @@
           b.weapon=e.id;b.mods=weaponList(eng,e.id,row[3]);
           if(kind==='dragon')b.laserMods=weaponList(eng,'DRAGON',row[4]);
           if(e.id==='DRAGON'){
-            const mode=txt(row[13]);if(!['','с преднагревом','с открытия'].includes(mode))fail('Неизвестный режим Dragon.');
+            const mode=txt(row[13]).split(';').map(txt).find(x=>x&&!x.startsWith('очередь '))||'';if(!['','с преднагревом','с открытия'].includes(mode))fail('Неизвестный режим Dragon.');
             sc.laserTimeline=mode==='с открытия'?'weapons':'dragon';
           }
           if(kind==='dragon')eng.dragon({...sc,weapon:b.weapon,mods:b.mods,laserMods:b.laserMods});

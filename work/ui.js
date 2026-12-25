@@ -9,7 +9,7 @@
   const tabNames = Object.fromEntries(tabs.map(([id,n])=>[id,n]));
   const scopes = {tower:'Башня',legs:'Движитель',core:'Ядро'};
   const titles = {weapon:'Calculator Weapons',bot:'Calculator BOT',dragon:'Calculator Dragon'};
-  const cacheKey = 'bot-renderer.2.4.2.laser_fix.snapshot';
+  const cacheKey = 'bot-renderer.2.5.0.snapshot';
   const buildsKey = 'bot-renderer.2.3.builds.garage-2';
   const previousBuildsKey = 'bot-renderer.2.2.builds.garage-2';
   const oldBuildsKey = 'bot-renderer.2.2.builds.garage-1';
@@ -116,11 +116,12 @@
         const row=rows[i], entity=match(type==='dragon'?mediums():basicWeapons(),row[0]);
         if(!entity)continue;
         const b=emptyBuild(type); b.weapon=entity.id; b.ref=i+1;
+        if(type==='weapon' && (isLaser(b)||entity.id==='ROTOR'))b.scenario.priorBurst=rows[0][7]===''?null:rows[0][7]??null;
         if(isLaser(b))Object.assign(b.scenario,{preheat:0,laserTimeline:'weapons'});
         const modsFrom=(cells,id)=>cells.map(name=>name===null||name===''||name===undefined?'':match(eng.modules('weapon',id),name)?.id??null);
         b.mods=modsFrom(row.slice(1,1+entity.slots),entity.id);
         if(type==='dragon'){
-          const raw=rows[0];b.scenario={cover:raw[1],fire:raw[3],preheat:raw[5],armor:raw[7],distance:raw[9]};
+          const raw=rows[0];b.scenario={cover:raw[1],fire:raw[3],preheat:raw[5],armor:raw[7],distance:raw[9],priorBurst:raw[11]===''?null:raw[11]??null};
           b.laserMods=modsFrom(rows[2].slice(1,5),'DRAGON');
         }
         if(b.mods.includes(null)||b.laserMods.includes(null))continue;
@@ -132,7 +133,7 @@
       const b=emptyBuild('weapon');b.weapon='DRAGON';
       const opts=eng.modules('weapon','DRAGON');
       b.mods=dragonRows[2].slice(1,5).map(label=>!label?'':match(opts,label)?.id ?? null);
-      const r=dragonRows[0];b.scenario={cover:r[1],fire:r[3],preheat:r[5],armor:r[7],distance:r[9],laserTimeline:'dragon'};
+      const r=dragonRows[0];b.scenario={cover:r[1],fire:r[3],preheat:r[5],armor:r[7],distance:r[9],priorBurst:r[11]===''?null:r[11]??null,laserTimeline:'dragon'};
       if(!b.mods.includes(null))out.push({id:'laser-control',name:'Дракон · Calculator Dragon, строка 3',build:b});
     }
     const rows=snap.references[titles.bot].values;
@@ -256,8 +257,8 @@
       const sc=b.scenario,weaponClock=sc.laserTimeline==='weapons';
       const calc=weaponClock?titles.weapon:titles.dragon;
       const row=weaponClock?referenceRow(b):3;
-      const cells=weaponClock?[['D1',sc.cover+' с в укрытии'],['F1',sc.fire+' с стрельбы'],['K1',sc.distance+' м'],['A'+row,sheetInput(sheetLabel(e))],['B'+row+':E'+row,listMods('weapon','DRAGON',undefined,b.mods,e.slots)]]:
-        [['B1',sc.cover+' с в укрытии'],['D1',sc.fire+' с стрельбы'],['F1',sc.preheat+' с преднагрева'],['H1',String(sc.armor*100).replace('.',',')+' % защиты'],
+      const cells=weaponClock?[['H1',sc.priorBurst??'—'],['D1',sc.cover+' с в укрытии'],['F1',sc.fire+' с стрельбы'],['K1',sc.distance+' м'],['A'+row,sheetInput(sheetLabel(e))],['B'+row+':E'+row,listMods('weapon','DRAGON',undefined,b.mods,e.slots)]]:
+        [['L1',sc.priorBurst??'—'],['B1',sc.cover+' с в укрытии'],['D1',sc.fire+' с стрельбы'],['F1',sc.preheat+' с преднагрева'],['H1',String(sc.armor*100).replace('.',',')+' % защиты'],
          ['J1',sc.distance+' м'],['B3:E3',listMods('weapon','DRAGON',undefined,b.mods,e.slots)]];
       return details('Сверить с Google Sheets',note(weaponClock?'Calculator Weapons · K1':'Используйте строку 3 Calculator Dragon для проверки лазера, включая дистанцию, преднагрев и защиту цели.'),
         table(['Куда ввести','Текущее значение'],cells.map(([c,v])=>[sheetLink(calc,c),v]),'Куда ввести'));
@@ -267,6 +268,7 @@
       return [col+row+':'+col+(row+5),h('span',{},title+' → ',listMods('bot',b.bot,scope,b.botMods[scope],e.slots[scope]))];
     })]:[
       [b.type==='weapon'?'D1':'B1',b.scenario.cover+' с в укрытии'],[b.type==='weapon'?'F1':'D1',b.scenario.fire+' с стрельбы'],
+      ...(b.type==='dragon'||b.weapon==='ROTOR'?[[b.type==='dragon'?'L1':'H1',b.scenario.priorBurst??'—']]:[]),
       ...(b.type==='weapon'?[['K1',b.scenario.distance+' м']]:[]),
       ...(b.type==='dragon'?[['F1',b.scenario.preheat+' с преднагрева'],['H1',String(b.scenario.armor*100).replace('.',',')+' % защиты'],['J1',b.scenario.distance+' м'],['B3:E3',listMods('weapon','DRAGON',undefined,b.laserMods,by(eng.weapons,'DRAGON')?.slots||4)]]:[]),
       ['A'+r,sheetInput(sheetLabel(e))],['B'+r+':E'+r,listMods('weapon',b.weapon,undefined,b.mods,e.slots)]];
@@ -282,26 +284,27 @@
     app.querySelectorAll('[data-needs-valid]').forEach(x=>{x.disabled=invalid;});
     const p=document.getElementById('validation-message');if(p){p.hidden=!invalid;if(invalid){const el=app.querySelector('input[type="number"]:not([data-tool-input]):invalid');const label=el.labels?.[0]?.querySelector('span')?.textContent||'Значение';p.textContent=label+' — '+(el.validity.customError?el.validationMessage:el.validity.valueMissing?'введите число.':el.min!==''&&el.max!==''?'введите число от '+el.min+' до '+el.max+'.':'введите число не меньше '+el.min+'.');}}
   }
-  function numberField(label,id,value,callback,min=0,max=null,step='any'){
-    const input=h('input',{id,type:'number',inputmode:'decimal',value,step,min,max,required:true,'aria-describedby':'validation-message'});
-    const valid=()=>input.validity.valid&&Number.isFinite(input.valueAsNumber);
+  function numberField(label,id,value,callback,min=0,max=null,step='any',optional=false){
+    const input=h('input',{id,type:'number',inputmode:'decimal',value,step,min,max,required:!optional,'aria-describedby':'validation-message'});
+    const valid=()=>input.validity.valid&&(optional&&input.value===''||Number.isFinite(input.valueAsNumber));
     input.addEventListener('input',()=>{input.setAttribute('aria-invalid',String(!valid()));refreshPending();});
     input.addEventListener('change',()=>{if(valid())callback(input.valueAsNumber);else refreshPending();});
     return field(label,input);
   }
   function scenarioFields(b,type,callback,live=false){
     const s=b.scenario,fields=[['cover','Укрытие, с'],['fire','Стрельба, с'],...(type==='dragon'?[['preheat','Преднагрев, с']]:[]),['distance','Дистанция, м'],['armor','Защита цели, %']];
+    if(isLaser(b)||b.weapon==='ROTOR'||type==='dragon')fields.push(['priorBurst','Очередь до укрытия, с (пусто — перегрев)']);
     const grid=h('div',{class:'form-grid field-grid'});
     const commit=()=>{
       if(grid.querySelector('input:invalid')){refreshPending();return;}
       let changed=false;
       for(const [k] of fields){
-        const n=grid.querySelector('#sc-'+k).valueAsNumber, next=k==='armor'?n/100:n;
-        if(s[k]!==next){s[k]=next;changed=true;}
+        const n=grid.querySelector('#sc-'+k).valueAsNumber, next=k==='armor'?n/100:k==='priorBurst'&&Number.isNaN(n)?null:n;
+        if((s[k]??null)!==next){s[k]=next;changed=true;}
       }
       if(changed)callback();
     };
-    for(const [k,label] of fields)grid.append(numberField(label,'sc-'+k,k==='armor'?s[k]*100:s[k],commit,0,k==='armor'?100:['dragon','laser'].includes(type)&&(k==='fire'||k==='preheat')?660:null));
+    for(const [k,label] of fields)grid.append(numberField(label,'sc-'+k,k==='armor'?s[k]*100:s[k],commit,0,k==='armor'?100:['dragon','laser'].includes(type)&&(k==='fire'||k==='preheat')?660:null,'any',k==='priorBurst'));
     if(type==='dragon'){
       const horizon=()=>{
         const f=grid.querySelector('#sc-fire'),p=grid.querySelector('#sc-preheat');
@@ -538,6 +541,10 @@
     auto.id='opt-apply';search.id='opt-search';
     for(const action of [auto,search])action.setAttribute('data-needs-valid','');
     if(laser)controls.append(note(timeline==='weapons'?'Ожидание готовности луча входит во время стрельбы.':'Сначала луч остывает до готовности, затем идёт преднагрев, затем выбранное окно стрельбы.'));
+    if(b.weapon==='ROTOR'){
+      controls.append(note('Ротор сохраняет около 10% урона на 400 м. Между точками используется линейная оценка.'));
+      if(evaluate(b).estimatedDuration)controls.append(note('Длительность этой комбинации модулей оценена.'));
+    }
     if(entity(b).mode==='magazine')controls.append(reloadDescription());
     if(b.mods.includes('Durability'))controls.append(note('Подбор и максимизация сохраняют защиту в установленных слотах.'));
     controls.append(h('div',{class:'toolbar'},auto,search));
@@ -573,7 +580,7 @@
     const result=h('div',{class:'scenario-tool-results','aria-live':'polite'});
     const update=()=>{
       state.value=input.value;
-      const valid=input.validity.valid&&Number.isFinite(input.valueAsNumber);
+      const valid=input.validity.valid&&(optional&&input.value===''||Number.isFinite(input.valueAsNumber));
       input.setAttribute('aria-invalid',String(!valid));
       result.replaceChildren(valid?table(headers,entries.map((e,i)=>[h('span',{translate:'no'},e.name),...compute(stats[i],input.valueAsNumber)]),title):note('Введите неотрицательное число.'));
     };
@@ -621,7 +628,7 @@
     const state=editorState[type], entries=[{name:displayBuildName(state.loaded,state.name.trim() || names(entity(b))),build:b},...state.pinned.map(p=>({...p,name:displayBuildName(p.loaded,p.name)}))];
     const common=type==='weapon' && state.pinned.length>0 && state.commonScenario;
     const commonLaser=(isLaser(b)?b:entries.find(x=>isLaser(x.build))?.build)?.scenario;
-    const inputs=entries.map(({build},i)=>common && i>0?{...build,scenario:{...build.scenario,...(isLaser(build)&&commonLaser?{preheat:commonLaser.preheat,laserTimeline:commonLaser.laserTimeline}:{}),cover:b.scenario.cover,fire:b.scenario.fire,distance:b.scenario.distance,armor:b.scenario.armor}}:build);
+    const inputs=entries.map(({build},i)=>common && i>0?{...build,scenario:{...build.scenario,...(isLaser(build)&&commonLaser?{preheat:commonLaser.preheat,laserTimeline:commonLaser.laserTimeline}:{}),cover:b.scenario.cover,fire:b.scenario.fire,distance:b.scenario.distance,armor:b.scenario.armor,priorBurst:b.scenario.priorBurst}}:build);
     const comparisonErrors=[];
     const results=inputs.map((input,i)=>{try{return evaluate(input);}catch(e){comparisonErrors.push(entries[i].name+' — '+e.message);return {};}});
     const toggle=type==='weapon' && state.pinned.length
@@ -639,6 +646,7 @@
     if(type==='weapon')detailsRows.push(['Сценарий',...inputs.map(build=>{
       const s=build.scenario;
       const fields=[['Укрытие, с',s.cover],['Стрельба, с',s.fire],['Дистанция, м',s.distance],['Защита цели, %',s.armor*100]];
+      if((isLaser(build)||build.weapon==='ROTOR')&&s.priorBurst!=null)fields.push(['Очередь до укрытия, с',s.priorBurst]);
       if(isLaser(build)&&s.laserTimeline!=='weapons')fields.push(['Преднагрев, с',s.preheat]);
       return h('div',{class:'build-detail-text'},fields.map(([label,value])=>h('div',{},h('span',{},label),' · '+format.format(value))));
     })]);
@@ -717,6 +725,10 @@
     for(const k of Object.keys(b.scenario)){
       if(!Number.isFinite(s[k])||s[k]<0||(k==='armor'&&s[k]>1))throw Error('Некорректное поле сценария: '+k+'.');
       b.scenario[k]=s[k];
+    }
+    if(s.priorBurst!=null){
+      if(!Number.isFinite(s.priorBurst)||s.priorBurst<0)throw Error('Проверьте длительность очереди до укрытия.');
+      b.scenario.priorBurst=s.priorBurst;
     }
     if(type==='weapon' && input.weapon==='DRAGON'){
       const mode=s.laserTimeline || 'dragon';
@@ -1249,7 +1261,7 @@
   function render(){
     refreshBuildNames();
     const nav=document.getElementById('tabs');nav.replaceChildren(...tabs.map(([id,n])=>h('button',{type:'button','aria-current':id===page?'page':null,onclick:()=>changePage(id)},n)));
-    document.getElementById('mast-meta').replaceChildren(h('span',{class:'badge'},'Renderer '+version),h('span',{},'Данные '+snap.version));
+    document.getElementById('mast-meta').replaceChildren(h('span',{class:'badge'},'Renderer '+version),h('a',{id:'public-calculator',href:'https://docs.google.com/spreadsheets/d/'+encodeURIComponent(snap.spreadsheetId)+'/edit',target:'_blank',rel:'noopener noreferrer'},'Данные '+snap.version));
     const head=h('div',{class:'page-head page-heading'},h('div',{},h('h1',{},pageTitles[page]),h('p',{class:'muted'},help[page])));
     head.append(details('Справка', h('a', {href:'https://macross-bot.github.io/bot-calculator/media/bot-calculator-demo.gif', target:'_blank', rel:'noopener noreferrer'}, 'Посмотреть пример')));
     let content;try{content=['weapon','bot'].includes(page)?editor(page):page==='builds'?fullPage():page==='radar'?radarView():dataView();}

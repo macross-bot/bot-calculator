@@ -93,6 +93,10 @@
     const chassis=component('bot',raw.chassis,raw.chassis.name,raw.chassis.sourceId);
     chassis.botMods=Object.fromEntries(Object.keys(groupLabels).map(k=>[k,[...raw.chassis.botMods[k]]]));
     const out={chassis,weapons,laserMods:[...raw.laserMods],scenario:Object.fromEntries(scenarioKeys.map(k=>[k,scenario[k]]))};
+    if(scenario.priorBurst!=null){
+      if(!Number.isFinite(scenario.priorBurst)||scenario.priorBurst<0)throw Error('Проверьте длительность очереди до укрытия.');
+      out.scenario.priorBurst=scenario.priorBurst;
+    }
     if(chassis.bot===ATLAS){
       if(raw.laserName)out.laserName=pickName(raw.laserName);
       if(typeof raw.laserSourceId==='string' && raw.laserSourceId.length<120)out.laserSourceId=raw.laserSourceId;
@@ -404,18 +408,21 @@
   function scenario(api){
     const labels={cover:'Укрытие, с',fire:'Стрельба, с',preheat:'Преднагрев, с',distance:'Дистанция, м',armorAP:'Защита БОПС, %',armorHE:'Защита БКС, %'};
     const keys=scenarioKeys.filter(k=>k!=='preheat'||atlas(current));
+    if(atlas(current)||Object.values(current.weapons).some(part=>part?.weapon==='ROTOR')){
+      keys.push('priorBurst');labels.priorBurst='Очередь до укрытия, с (пусто — перегрев)';
+    }
     const isArmor=k=>k==='armorAP'||k==='armorHE';
     const grid=api.h('div',{class:'form-grid field-grid'}),inputs={};
     const commit=()=>{
       if(grid.querySelector('input:invalid')){api.refreshPending();return;}
       const next={...current.scenario};
-      for(const k of keys)next[k]=inputs[k].valueAsNumber/(isArmor(k)?100:1);
+      for(const k of keys)next[k]=k==='priorBurst'&&inputs[k].value===''?null:inputs[k].valueAsNumber/(isArmor(k)?100:1);
       const updated={...current,scenario:next};
       current=clean(api.eng,updated);api.redraw();
     };
     for(const k of keys){
-      const f=api.numberField(labels[k],'full-scenario-'+k,current.scenario[k]*(isArmor(k)?100:1),safe(api,commit),0,
-        isArmor(k)?100:atlas(current)&&['fire','preheat'].includes(k)?660:null);
+      const f=api.numberField(labels[k],'full-scenario-'+k,k==='priorBurst'?current.scenario[k]:current.scenario[k]*(isArmor(k)?100:1),safe(api,commit),0,
+        isArmor(k)?100:atlas(current)&&['fire','preheat'].includes(k)?660:null,'any',k==='priorBurst');
       inputs[k]=f.querySelector('input');grid.append(f);
     }
     if(atlas(current))grid.addEventListener('input',()=>{
@@ -529,6 +536,7 @@
     const s=b.scenario,hasLaser=atlas(b),laserTab='Calculator Dragon',weaponTab='Calculator Weapons',nformat=v=>String(v).replace('.',',');
     if(hasLaser){
       const dragon=byId(api.eng.weapons,'DRAGON');
+      add(laserTab,'L1',s.priorBurst==null?'—':nformat(s.priorBurst)+' с');
       if(s.armorAP===s.armorHE)add(laserTab,'H1',nformat(s.armorAP*100)+' % защиты');
       add(laserTab,'B3:E3',modNames('weapon','DRAGON',undefined,b.laserMods,dragon.slots));
       for(const [where,value] of [['B1',nformat(s.cover)+' с в укрытии'],['D1',nformat(s.fire)+' с стрельбы'],['F1',nformat(s.preheat)+' с преднагрева'],['J1',nformat(s.distance)+' м']])add(laserTab,where,value);
@@ -548,6 +556,7 @@
       add(weaponTab,'D1',nformat(charge)+' с на зарядку'+(hasLaser?' с учётом ожидания Dragon и преднагрева':''));
       add(weaponTab,'F1',nformat(s.fire)+' с стрельбы');
       add(weaponTab,'K1',nformat(s.distance)+' м');
+      if(Object.values(b.weapons).some(part=>part?.weapon==='ROTOR'))add(weaponTab,'H1',s.priorBurst==null?'—':nformat(s.priorBurst)+' с');
     }
     return api.details('Сверить с Google Sheets',api.note('Перенесите входы в личную копию книги '+api.snap.version+'. Каждое установленное орудие занимает отдельную строку.'),
       weaponRow>3&&(s.armorAP>0||s.armorHE>0)?api.note('На листе Calculator Weapons урон приведён до защиты цели. Для сверки установите в рендерере защиту 0 %.'):null,

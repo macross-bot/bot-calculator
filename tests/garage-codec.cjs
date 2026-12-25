@@ -85,3 +85,14 @@ const ordinary=structuredClone(garage.components.find(item=>item.build.weapon===
 ordinary.build.scenario={...ordinary.build.scenario,distance:415,armor:.607};
 const copied=read(write({components:[ordinary],bots:[]})).components[0].build.scenario;
 assert.equal(copied.distance,415);assert.equal(copied.armor,.607);
+
+for (const priorBurst of [0, 1.19]) {
+  const rotor = {id:'u-rotor', name:'Ротор · ОО', build:{type:'weapon', weapon:'ROTOR', mods:['LaserCooling','LaserCooling'], scenario:{...sc, priorBurst}}};
+  const build = structuredClone(atlas);
+  build.build.weapons.left = {weapon:'ROTOR', mods:rotor.build.mods};
+  build.build.scenario.priorBurst = priorBurst;
+  const copy = read(write({components:[rotor], bots:[build]}));
+  assert.deepEqual(copy.components[0], rotor);
+  assert.equal(copy.bots[0].build.scenario.priorBurst, priorBurst);
+  assert.deepEqual(copy.bots[0].build.weapons.left.mods, rotor.build.mods);
+}

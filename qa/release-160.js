@@ -97,5 +97,24 @@ async ({version,phase}) => {
       need(measure('windowDamage')>3269,'missing saved mounts');noDouble();
     });
   }
+  if(phase==='rotor170'){
+    tab('Оружие');
+    check('Ссылка на публичную книгу',()=>{
+      const link=get('public-calculator');
+      need(link.href==='https://docs.google.com/spreadsheets/d/'+BOT_SCHEMA.spreadsheetId+'/edit','URL публичной книги');
+    });
+    check('Ротор: модули, дальность и короткая очередь',()=>{
+      set('entity','ROTOR');for(let i=0;i<4;i++)set('m-weapon-'+i,'');
+      set('sc-cover',99);set('sc-fire',5);set('sc-armor',0);
+      for(const [d,damage] of [[0,2975],[200,1636.25],[400,297.5],[401,0]]){
+        set('sc-distance',d);near(measure('windowDamage'),damage);
+      }
+      set('m-weapon-0','LaserCooling');set('m-weapon-1','LaserCooling');
+      near(measure('burstTime'),2.66);near(measure('reload'),8.4);
+      set('sc-cover',0);set('sc-distance',0);set('sc-fire',1);set('sc-priorBurst',0);
+      near(measure('windowDamage'),1275);set('sc-priorBurst','');near(measure('windowDamage'),0);
+      need(BOT_THUMBNAILS.ROTOR.startsWith('data:image/webp;base64,'),'missing thumbnail');
+    });
+  }
   return results;
 }

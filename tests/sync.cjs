@@ -15,7 +15,7 @@ require('../work/engine.js');require('../work/sync.js');
    if(which==='UNFORMATTED_VALUE'){
      assert.ok(ranges.includes("'database_dropoff'!2:461"));
      assert.ok(ranges.includes("'Range_Models'!A2:E"));
-     assert.ok(ranges.includes("'Calculator Weapons'!A1:W"));
+     assert.ok(ranges.includes("'Calculator Weapons'!A1:X84"));
      assert.ok(ranges.includes("'Laser_Engine'!A1:K1400"));
    }else assert.ok(ranges.includes("'Laser_Engine'!A1:K2"));
    assert.ok(!ranges.some(range=>range.includes('Range_Profiles')));
@@ -28,7 +28,7 @@ require('../work/engine.js');require('../work/sync.js');
  assert.deepEqual(fresh.sheets,s.sheets);assert.deepEqual(fresh.references,s.references);
  const obsolete=structuredClone(s);
  obsolete.references['Calculator Dragon'].values[1][11]='pointAverage';
- assert.throws(()=>BOT.requireCurrentReferences(obsolete),/2.4.2/);
+ assert.throws(()=>BOT.requireCurrentReferences(obsolete),/2.5.0/);
  const missing=structuredClone(s);delete missing.sheets.database_dropoff;
  assert.throws(()=>BOT.create(missing),/database_dropoff/);
  global.fetch=async()=>({ok:false,status:403});await assert.rejects(BOT.sync('fixture'),/403/);
