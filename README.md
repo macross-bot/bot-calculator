@@ -42,7 +42,7 @@ python3 tests/export_csv.py
 
 Готовый файл появится в `build/1.7.0.html`. Исходные данные и команды обновления приведены в [инструкции](docs/Обновление.md).
 
-Сайт публикуется из [репозитория организации macross-bot](https://github.com/macross-bot/bot-calculator). Чтобы опубликовать обновление из основного репозитория, синхронизируйте ветку `main` через **Sync fork**, затем запустите **Actions → Build, release and publish → Run workflow** в репозитории организации.
+Сайт и новые выпуски публикуются из [репозитория организации macross-bot](https://github.com/macross-bot/bot-calculator) через [GitHub Actions](https://github.com/macross-bot/bot-calculator/actions/workflows/release.yml). Обычный коммит в `main` запускает проверки, но не публикует выпуск. Для публикации без браузера создайте или обновите `.github/release-request.txt` в `main`: первая строка — версия Renderer `X.Y.Z` (без `v`), соответствующая `tools/build.py`. Workflow проверит сборку, создаст тег и выпуск с HTML, ZIP исходников и SHA-256, переключит ссылку скачивания на новый репозиторий и развернёт Pages. Можно также отправить тег `vX.Y.Z` или вручную запустить workflow с параметром `release_version`. Пустой параметр в ручном запуске публикует только Pages.
 
 ## Выпуски
 

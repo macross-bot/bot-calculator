@@ -5,64 +5,157 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Version to release (X.Y.Z); leave empty for Pages only'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.request.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: |
-          set -eu
+      - name: Resolve explicit release request
+        id: request
+        env:
+          REQUESTED: ${{ inputs.release_version }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          version=''
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_EVENT_NAME" == push ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          elif [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            version="$REQUESTED"
+          elif [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ]]; then
+            if [[ -f .github/release-request.txt && "$BEFORE" =~ ^[0-9a-f]{40}$ && "$BEFORE" != 0000000000000000000000000000000000000000 ]]; then
+              changed="$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- .github/release-request.txt)"
+              if [[ "$changed" == .github/release-request.txt ]]; then
+                version="$(head -n 1 .github/release-request.txt)"
+                [[ -n "$version" ]] || { echo 'Empty release request' >&2; exit 1; }
+              fi
+            fi
+          fi
+          if [[ -n "$version" && ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'Release version must be X.Y.Z' >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build and verify model
+        env:
+          VERSION: ${{ steps.request.outputs.version }}
+        run: |
+          set -euo pipefail
           for test in tests/*.cjs; do node "$test"; done
           python3 tests/export_csv.py
-          python3 tools/build.py
-          mkdir -p site
-          cp build/*.html site/index.html
+          if [[ -n "$VERSION" ]]; then
+            python3 tools/build.py --version "$VERSION"
+            grep -Fq "<title>B.O.T. Calculator · Renderer ${VERSION}</title>" "build/${VERSION}.html"
+          else
+            python3 tools/build.py
+          fi
           mkdir -p site/media
+          cp build/*.html site/index.html
           cp docs/bot-calculator-demo.gif site/media/
       - name: Test offline UI in Chrome
         run: |
           python3 -m pip install 'playwright>=1.50,<2'
           python3 qa/browser.py --chromium "$(command -v google-chrome)"
+      - uses: actions/upload-artifact@v4
+        if: steps.request.outputs.version != ''
+        with:
+          name: renderer-release
+          path: site/index.html
+          if-no-files-found: error
       - uses: actions/upload-pages-artifact@v3
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        if: steps.request.outputs.version != '' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         with:
           path: site
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: needs.build.outputs.version != ''
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
-          name: github-pages
-          path: pages-artifact
-      - name: Publish tagged files
-        env:
-          GH_TOKEN: ${{ github.token }}
+          name: renderer-release
+          path: verified
+      - name: Prepare and publish release assets
         run: |
-          set -eu
-          version="${GITHUB_REF_NAME#v}"
-          mkdir unpacked
-          tar -xf pages-artifact/artifact.tar -C unpacked
-          grep -Fq "<title>B.O.T. Calculator · Renderer ${version}</title>" unpacked/index.html
-          cp unpacked/index.html "BOT-Renderer-${version}.html"
-          cp unpacked/index.html BOT-Renderer.html
-          sha256sum "BOT-Renderer-${version}.html" > SHA256SUMS
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "B.O.T. Renderer ${version}" --notes "Данные Calculator 2.5.0. Автономный HTML включает справочники и миниатюры."
+          set -euo pipefail
+          tag="v$VERSION"
+          html="BOT-Renderer-${VERSION}.html"
+          archive="BOT-Renderer-${VERSION}-source.zip"
+          grep -Fq "<title>B.O.T. Calculator · Renderer ${VERSION}</title>" verified/index.html
+          cp verified/index.html "$html"
+          cp verified/index.html BOT-Renderer.html
+          git archive --format=zip --prefix="BOT-Renderer-${VERSION}-source/" --output="$archive" "$GITHUB_SHA"
+          unzip -tq "$archive"
+          sha256sum "$html" BOT-Renderer.html "$archive" > SHA256SUMS
+          if git rev-parse --verify "refs/tags/$tag" >/dev/null 2>&1; then
+            [[ "$(git rev-parse "refs/tags/$tag^{commit}")" == "$GITHUB_SHA" ]] || { echo 'Tag points to different commit' >&2; exit 1; }
           fi
-          gh release upload "$GITHUB_REF_NAME" "BOT-Renderer-${version}.html" BOT-Renderer.html SHA256SUMS --clobber
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --title "B.O.T. Renderer $VERSION" --notes "Автономный HTML, архив исходников и контрольные суммы SHA-256."
+          fi
+          if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft)" == true ]]; then
+            if ! git rev-parse --verify "refs/tags/$tag" >/dev/null 2>&1; then
+              [[ "$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)" == "$GITHUB_SHA" ]] || { echo 'Draft targets a different commit' >&2; exit 1; }
+            fi
+            gh release upload "$tag" "$html" BOT-Renderer.html "$archive" SHA256SUMS --clobber
+            gh release edit "$tag" --draft=false --latest
+          fi
+          git fetch origin "refs/tags/$tag:refs/tags/$tag"
+          [[ "$(git rev-parse "refs/tags/$tag^{commit}")" == "$GITHUB_SHA" ]]
+          # Never overwrite an already published release. Verify its exact assets instead.
+          mkdir downloaded
+          gh release download "$tag" --dir downloaded --pattern "$html" --pattern BOT-Renderer.html --pattern "$archive" --pattern SHA256SUMS
+          cmp SHA256SUMS downloaded/SHA256SUMS
+          (cd downloaded && sha256sum --check SHA256SUMS)
+          echo "Published and verified: $tag" >> "$GITHUB_STEP_SUMMARY"
+      - name: Switch README download to the organization release
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git switch --detach origin/main
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("README.md")
+          text = p.read_text(encoding="utf-8")
+          updated = text.replace(
+              "https://github.com/kazalexwallet/bot-calculator/releases/latest/download/BOT-Renderer.html",
+              "https://github.com/macross-bot/bot-calculator/releases/latest/download/BOT-Renderer.html",
+          ).replace(
+              "https://github.com/kazalexwallet/bot-calculator/releases)",
+              "https://github.com/macross-bot/bot-calculator/releases)",
+          )
+          if updated != text:
+              p.write_text(updated, encoding="utf-8")
+          PY
+          if ! git diff --quiet -- README.md; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add README.md
+            git commit -m "Point downloads to the verified organization release"
+            git push origin HEAD:main
+          fi
   deploy:
     needs: [build, release]
     if: >-
