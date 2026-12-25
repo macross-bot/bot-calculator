@@ -1,6 +1,6 @@
 # B.O.T. Calculator
 
-[Открыть калькулятор](https://macross-bot.github.io/bot-calculator/) · [Открыть Google Sheets](https://docs.google.com/spreadsheets/d/1DxIYPOBDSOAElB5KUzl3JDLr8i4fnyS-CpiwPEehYJ8/edit) · [Скачать HTML для офлайн-работы](https://github.com/kazalexwallet/bot-calculator/releases/latest/download/BOT-Renderer.html)
+[Открыть калькулятор](https://macross-bot.github.io/bot-calculator/) · [Открыть Google Sheets](https://docs.google.com/spreadsheets/d/1DxIYPOBDSOAElB5KUzl3JDLr8i4fnyS-CpiwPEehYJ8/edit) · [Скачать HTML для офлайн-работы](https://github.com/macross-bot/bot-calculator/releases/latest/download/BOT-Renderer.html)
 
 [![Прыжок робота и подбор модулей Мясорубки — открыть калькулятор](docs/bot-calculator-demo.gif)](https://macross-bot.github.io/bot-calculator/)
 
@@ -46,4 +46,4 @@ python3 tests/export_csv.py
 
 ## Выпуски
 
-[История выпусков](https://github.com/kazalexwallet/bot-calculator/releases) связывает тег исходников, автономный HTML и версию данных. Версия 1.6.0 сохраняет исходный HTML из Public_bot. В 1.6.1 источником справочников, ссылок «Сверки» и исходной привязки гаража стала публичная книга. Сайт и скачиваемый HTML выпуска 1.6.1 создаются одной сборкой.
+[История выпусков](https://github.com/macross-bot/bot-calculator/releases) связывает тег исходников, автономный HTML и версию данных. Версия 1.6.0 сохраняет исходный HTML из Public_bot. В 1.6.1 источником справочников, ссылок «Сверки» и исходной привязки гаража стала публичная книга. Сайт и скачиваемый HTML выпуска 1.6.1 создаются одной сборкой.
